@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+
+if [ -z "${1:-}" ]; then
+    echo "Uso: $0 <nome_da_chave>"
+    exit 1
+fi
+
+KEY_NAME="$1"
+PEM_FILE="${KEY_NAME}.pem"
+PPK_FILE="${KEY_NAME}.ppk"
+PUB_FILE="${KEY_NAME}.pub"
+CURRENT_DATE=$(date +%d-%m-%Y)
+COMMENT="${KEY_NAME}@${CURRENT_DATE}"
+
+if [ -f "$PEM_FILE" ] || [ -f "$PUB_FILE" ]; then
+    echo "Erro: arquivos '${PEM_FILE}' ou '${PUB_FILE}' já existem. Remova-os antes de continuar."
+    exit 1
+fi
+
+echo "Gerando chave RSA 4096-bit..."
+ssh-keygen -t rsa -b 4096 -f "$PEM_FILE" -m PEM -N "" -C "$COMMENT"
+
+chmod 600 "$PEM_FILE"
+
+if [ -f "${PEM_FILE}.pub" ] && [ ! -f "$PUB_FILE" ]; then
+    mv "${PEM_FILE}.pub" "$PUB_FILE"
+fi
+
+echo "Chave pública:"
+cat "$PUB_FILE"
+
+if command -v puttygen > /dev/null 2>&1; then
+    echo "Convertendo PEM para PPK..."
+    puttygen "$PEM_FILE" -O private -o "$PPK_FILE"
+    echo ""
+    echo "Chaves geradas com sucesso:"
+    echo "  PEM (privada): $PEM_FILE"
+    echo "  PPK (PuTTY):   $PPK_FILE"
+    echo "  PUB (pública): $PUB_FILE"
+else
+    echo ""
+    echo "puttygen não encontrado. Para instalar: sudo apt install putty-tools"
+    echo "Chaves geradas:"
+    echo "  PEM (privada): $PEM_FILE"
+    echo "  PUB (pública): $PUB_FILE"
+fi
